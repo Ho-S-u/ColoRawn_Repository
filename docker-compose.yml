@@ -1,0 +1,47 @@
+# ColoRawn Docker Compose 실행 구성 파일
+services:
+  # ColoRawn 통합 웹 서비스 (React 프론트엔드 + FastAPI 백엔드 + SQLite + Gemini AI)
+  colorawn:
+    # 현재 프로젝트 루트(.)를 빌드 컨텍스트로 삼고, 루트의 dockerfile을 사용해 이미지 빌드
+    build:
+      context: .
+      dockerfile: dockerfile
+
+    # 실행될 컨테이너의 고정 이름 지정
+    container_name: colorawn-app
+
+    # 포트 포워딩: 호스트의 8080 포트로 들어온 요청을 컨테이너 내부 80 포트(Uvicorn)로 전달
+    ports:
+      - "8080:80"
+
+    # .env 파일의 환경변수(GEMINI_API_KEY, GEMINI_MODEL 등)를 컨테이너에 직접 주입
+    # (.env 파일이 없어도 오류 없이 실행되도록 required: false 지정)
+    env_file:
+      - path: .env
+        required: false
+
+    # 컨테이너 내부 기본 환경 변수 설정 (API 키·모델명은 .env 파일에서만 관리)
+    environment:
+      # 사용할 Gemini 모델 기본값 (.env에 GEMINI_MODEL이 있으면 해당 값이 우선 적용됨)
+      - GEMINI_MODEL=${GEMINI_MODEL:-gemini-2.5-flash}
+      # SQLite DB 파일이 저장될 컨테이너 내부 데이터 폴더 경로
+      - COLORAWN_DATA_DIR=/app/data
+      # SQLAlchemy가 참조하는 SQLite 데이터베이스 연결 URL
+      - DATABASE_URL=sqlite:////app/data/colorawn.db
+
+    # 볼륨 바인드 마운트: 호스트의 ./data 폴더를 컨테이너의 /app/data에 연결해
+    # 컨테이너를 삭제·재생성해도 사용자 팔레트 및 색상 DB(colorawn.db)가 유지되도록 함
+    # (초기 시드 CSV는 /app/seed 경로에 분리되어 있어 볼륨 마운트에 의해 덮어쓰이지 않음)
+    volumes:
+      - ./data:/app/data
+
+    # 컨테이너 정상 동작 여부 주기적 확인 (Python 내장 urllib로 /api/health 엔드포인트 호출)
+    healthcheck:
+      test: ["CMD", "python", "-c", "import urllib.request; urllib.request.urlopen('http://localhost:80/api/health')"]
+      interval: 30s
+      timeout: 5s
+      retries: 3
+      start_period: 15s
+
+    # 수동으로 중지(docker stop)하지 않는 한 예기치 않은 종료나 도커 재시작 시 자동 복구
+    restart: unless-stopped

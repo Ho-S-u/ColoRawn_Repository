@@ -1,0 +1,1 @@
+{"root":["./src/app.tsx","./src/api.ts","./src/main.tsx","./src/types.ts","./src/components/aiassistantpanel.tsx","./src/components/canvaspicker.tsx","./src/components/clusterplot.tsx","./src/components/coloranalysispanel.tsx","./src/components/colordatabaseexplorer.tsx","./src/components/palettemanager.tsx"],"version":"5.9.3"}
